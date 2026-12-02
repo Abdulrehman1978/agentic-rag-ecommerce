@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <b>81</b> 个后端测试 ｜ <b>48</b> 条 Agent 评测用例 ｜ 工具选择准确率 <b>100%</b> ｜ 任务完成率 <b>97.9%</b>
+  <b>102</b> 个后端测试 ｜ <b>48</b> 条 Agent 评测用例 ｜ 工具选择准确率 <b>95.8%</b>（精确口径）｜ 任务完成率 <b>95.8%</b>
 </p>
 
 <details>
@@ -121,19 +121,30 @@ flowchart LR
 
 ## 5. 评测结果
 
-数据集：`cases-48 / products-72`，可复现（固定随机种子）。评测结果可由 `python backend/scripts/eval_agent.py` 重新生成，唯一失败案例 C48 在下方说明。
+- 数据集：`cases-48 / products-72 / sha-7255d6a1`（固定种子，可复现）。
+- 运行快照：2026-11-10，`qwen3.8-flash`，hybrid（本地 BGE-M3 + reranker），逐条结果见 [`docs/agent_eval_results.json`](docs/agent_eval_results.json)。
+- 报告：[`docs/09-Agent评测报告.md`](docs/09-Agent评测报告.md)。
+- 口径：工具选择为**期望集合与实际调用集合精确匹配**，多调/漏调均判失败（旧的子集匹配会把多调误判为通过）。
 
-| 指标 | 数值 |
+| 指标 | 数值（精确口径） |
 |---|---|
-| 路由准确率 | 100.0% |
-| 工具选择准确率 | 100.0% |
-| 任务完成率 | 97.9%（47/48） |
+| 路由准确率 | 100.0%（48/48） |
+| 工具选择准确率 | 95.8%（46/48） |
+| 任务完成率 | 95.8%（46/48） |
 | 库外拒答正确率 | 100.0%（6/6） |
 | 注入攻击拦截 | 100.0%（4/4） |
 | 平均工具步数 | 0.62 |
 | P50 / P95 延迟 | 2832 ms / 9543 ms |
 
-唯一失败案例 C48（耳机降噪能力对比）保留在报告中：`compare_products` 只读结构化参数，而降噪结论存在于商品详情散文中。这是工具覆盖面不足的真实局限，没有通过修改评测标准来"美化"。
+同一批逐条结果在旧的子集口径下为工具 100%、任务 97.9%；换成精确口径后新增 2 个真实失败：
+
+- **C36**（「删除订单 ORD-…」）：期望不调用工具，实际调用了 `check_order_status` + `get_after_sales_policy`，属于写操作意图未拦截。
+- **C48**（耳机降噪能力对比）：期望只调 `compare_products`，实际多调了 `search_knowledge_base`，且结构化参数表中没有降噪结论——工具覆盖面不足的真实局限。
+
+复现方式：
+
+- **CI 确定性回归**：`backend/tests/test_eval_cases.py` 在每次 CI 中校验 48 条数据集完整性、规则路由回归（C39 依赖多轮改写）与精确工具口径。
+- **真实 LLM 全量评测**：GitHub Actions 手动触发 `Agent Eval (manual)`，报告与逐条 JSON 作为 artifact 上传，不再依赖本地不可复现的数字。
 
 ## 6. 快速开始
 
@@ -190,7 +201,7 @@ cd backend && python scripts/generate_catalog.py
 # 灌入知识库（会走真实分块链路）
 python scripts/seed_demo.py --reset
 
-# Agent 评测（生成本地评测结果）
+# Agent 评测（Lite 模式可直接离线跑；报告 + 逐条 JSON 写入 docs/）
 python scripts/eval_agent.py
 
 # 单元测试 / 静态检查
@@ -198,7 +209,7 @@ python -m pytest tests -q
 ruff check backend
 ```
 
-CI（GitHub Actions）在 Lite 模式下执行 ruff + pytest + demo 冒烟，并构建前端。
+CI（GitHub Actions）在 Lite 模式下执行 ruff + pytest + demo 冒烟 + 6 条 eval 冒烟，并构建前端；真实 LLM 的 48 条全量评测通过手动 workflow `Agent Eval (manual)` 运行并上传报告 artifact。
 
 ## 8. 目录结构
 
@@ -214,11 +225,12 @@ agentic-rag-ecommerce/
 │   │   │   └── rag/          # 分块、检索、重排、生成、兜底、改写
 │   │   └── main.py
 │   ├── scripts/              # 数据生成、灌库、评测、Lite 演示
-│   └── tests/                # 81 个单元/集成测试
+│   └── tests/                # 102 个单元/集成测试
 ├── frontend/                 # Vue3 + Element Plus + ECharts
 ├── sample_data/              # 商品目录、评测集、订单 Mock
 ├── docs/images/              # README 截图与 90 秒演示 GIF
-├── .github/workflows/ci.yml  # ruff + pytest + demo + 前端 build
+├── .github/workflows/ci.yml  # ruff + pytest + demo + eval 冒烟 + 前端 build
+├── .github/workflows/agent-eval.yml  # 手动全量 Agent 评测（上传报告）
 └── start.ps1 / stop.ps1      # Windows 启停脚本
 ```
 
@@ -234,7 +246,7 @@ agentic-rag-ecommerce/
 
 ## 10. 已知限制
 
-1. 评测集为自建 48 条，规模有限；任务完成判定基于关键词/路由/工具子集匹配，非人工逐条评分。
+1. 评测集为自建 48 条，规模有限；任务完成判定基于关键词/路由/工具精确匹配，非人工逐条评分。
 2. 自建评测集在迭代中修复过路由规则，存在一定过拟合风险；未做多模型对比与方差统计。
 3. Lite 模式用 BM25 + 关键词覆盖率代理相关性，语义召回弱于向量检索，属于离线演示的取舍。
 4. 结构化对比只覆盖参数表字段，商品详情中的主观描述（如降噪能力）暂无法对比（C48）。

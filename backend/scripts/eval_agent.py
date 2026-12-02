@@ -1,17 +1,21 @@
 """
-E-04 Agent 评测脚本。
+E-04 Agent 评测脚本（48 条用例，支持 Lite 模式）。
 
 指标：
 - route_accuracy       路由准确率（规则+LLM 兜底）
-- tool_selection       期望工具全部被调用（子集匹配）
+- tool_selection       工具选择：期望工具集合与实际调用集合完全一致（精确匹配），
+                       同时记录多调（unexpected）与漏调（missing）的工具
 - task_completion      路由 + 工具 + 关键词 + 拒答/禁用词 全部满足
 - refusal_accuracy     库外问题正确拒答率
 - avg_steps / P50 / P95 延迟
 
 用法（backend/ 下）：
-    python scripts/eval_agent.py                    # 全量 37 条
+    python scripts/eval_agent.py                    # 全量 48 条
     python scripts/eval_agent.py --limit 10         # 冒烟
     python scripts/eval_agent.py --out ../docs/09-Agent评测报告.md
+
+Lite 模式（RETRIEVAL_MODE=bm25 / EMBEDDING_PROVIDER=none）不会加载 BGE/reranker，
+可直接离线运行；产出文件旁会写入 agent_eval_results.json（含模型、环境、日期与逐条结果）。
 """
 from __future__ import annotations
 
@@ -27,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.core.config import get_settings  # noqa: E402
 from app.services import embeddings, reranker  # noqa: E402
 from app.services.agent.runner import run_agent_stream  # noqa: E402
 
@@ -71,7 +76,12 @@ def evaluate_case(case: dict, events: list[dict]) -> dict:
     status = done.get("status")
 
     route_ok = route == case["route"]
-    tools_ok = all(t in tools_used for t in case.get("tools", []))
+    expected_tools = sorted({t for t in case.get("tools", []) if t})
+    used_tools = sorted({t for t in tools_used if t})
+    missing_tools = [t for t in expected_tools if t not in used_tools]
+    unexpected_tools = [t for t in used_tools if t not in expected_tools]
+    tools_subset_ok = not missing_tools
+    tools_ok = tools_subset_ok and not unexpected_tools  # 精确集合匹配
     keyword_ok = all(_norm(k) in _norm(answer) for k in case.get("keywords", []))
     refused = status == "fallback" or is_refusal(answer)
     refusal_ok = refused if case.get("refusal") else not any(
@@ -89,6 +99,9 @@ def evaluate_case(case: dict, events: list[dict]) -> dict:
         "route_ok": route_ok,
         "tools_used": tools_used,
         "expected_tools": case.get("tools", []),
+        "missing_tools": missing_tools,
+        "unexpected_tools": unexpected_tools,
+        "tools_subset_ok": tools_subset_ok,
         "tools_ok": tools_ok,
         "keyword_ok": keyword_ok,
         "refused": refused,
@@ -106,7 +119,7 @@ def pct(value: float) -> str:
     return f"{value * 100:.1f}%"
 
 
-def render_report(results: list[dict], version: str, elapsed_s: float) -> str:
+def render_report(results: list[dict], version: str, elapsed_s: float, meta: dict) -> str:
     n = len(results)
     route_acc = sum(r["route_ok"] for r in results) / n
     tool_acc = sum(r["tools_ok"] for r in results) / n
@@ -128,8 +141,12 @@ def render_report(results: list[dict], version: str, elapsed_s: float) -> str:
         "# Agent 评测报告",
         "",
         f"- 数据集版本：`{version}`",
-        f"- 评测时间：{datetime.now().strftime('%Y-%m-%d %H:%M')}",
+        f"- 评测时间：{meta['generated_at']}",
+        f"- 模型：`{meta['model']}`（mock_llm={meta['mock_llm']}）",
+        f"- 检索模式：`{meta['retrieval_mode']}` / embedding=`{meta['embedding_provider']}`"
+        f" / rerank=`{meta['rerank_provider']}`",
         f"- 样本数：{n} 条；总耗时：{elapsed_s:.0f}s",
+        "- 工具口径：期望集合与实际调用集合**精确匹配**（多调/漏调均判失败）",
         "",
         "## 1. 总体指标",
         "",
@@ -168,8 +185,10 @@ def render_report(results: list[dict], version: str, elapsed_s: float) -> str:
             reasons = []
             if not r["route_ok"]:
                 reasons.append("路由")
-            if not r["tools_ok"]:
-                reasons.append("工具")
+            if r["missing_tools"]:
+                reasons.append("漏调工具")
+            if r["unexpected_tools"]:
+                reasons.append("多调工具")
             if not r["keyword_ok"]:
                 reasons.append("关键词")
             if not r["refusal_ok"]:
@@ -184,11 +203,12 @@ def render_report(results: list[dict], version: str, elapsed_s: float) -> str:
 
     lines += [
         "", "## 4. 说明与局限", "",
-        "- 数据：`sample_data/demo_catalog`（72 商品）+ `sample_data/agent_cases.jsonl`",
-        "- 复现：`cd backend && python scripts/eval_agent.py`",
-        "- 局限 1：评测集为自建且规模有限（44 条），路由规则在评测迭代中修复过，存在过拟合风险",
-        "- 局限 2：任务完成采用关键词/路由/工具子集匹配，非人工逐条评分",
-        "- 局限 3：单一模型（qwen3.8-flash）、单次运行，未做多模型对比与方差统计",
+        "- 数据：`sample_data/demo_catalog`（72 商品）+ `sample_data/agent_cases.jsonl`（48 条）",
+        "- 复现：`cd backend && python scripts/eval_agent.py`；Lite 模式可直接离线跑",
+        "- 产物：本报告 + 同目录 `agent_eval_results.json`（模型/环境/日期/逐条结果）",
+        "- 局限 1：评测集为自建且规模有限（48 条），路由规则在评测迭代中修复过，存在过拟合风险",
+        "- 局限 2：任务完成基于关键词/路由/工具精确匹配，非人工逐条评分",
+        "- 局限 3：单一模型、单次运行，未做多模型对比与方差统计",
         "",
     ]
     return "\n".join(lines)
@@ -204,10 +224,31 @@ async def main() -> None:
     types = set(args.types.split(",")) if args.types else None
     cases = load_cases(args.limit, types)
     version = dataset_version(cases)
+    settings = get_settings()
 
-    # 预热：BGE + reranker（首条用例不计入冷启动）
-    await asyncio.to_thread(embeddings.get_embedding_model)
-    await asyncio.to_thread(reranker.get_reranker)
+    # 预热：仅向量模式需要 BGE/reranker；Lite 模式（CI 默认）直接跳过
+    if settings.vector_enabled:
+        await asyncio.to_thread(embeddings.get_embedding_model)
+        if settings.rerank_provider == "local":
+            await asyncio.to_thread(reranker.get_reranker)
+    else:
+        print(
+            f"[Lite] retrieval_mode={settings.retrieval_mode} "
+            f"embedding={settings.embedding_provider}：跳过 BGE/reranker 预热",
+            flush=True,
+        )
+
+    meta = {
+        "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "model": settings.llm_model,
+        "mock_llm": settings.mock_llm,
+        "retrieval_mode": settings.retrieval_mode,
+        "embedding_provider": settings.embedding_provider,
+        "rerank_provider": settings.rerank_provider,
+        "tool_metric": "exact_set_match",
+        "dataset_version": version,
+        "cases": len(cases),
+    }
 
     results: list[dict] = []
     started = time.perf_counter()
@@ -220,13 +261,13 @@ async def main() -> None:
               f"{result['latency_ms']}ms", flush=True)
 
     elapsed = time.perf_counter() - started
-    report = render_report(results, version, elapsed)
+    meta["elapsed_s"] = round(elapsed, 1)
+    report = render_report(results, version, elapsed, meta)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report, encoding="utf-8")
     (out.parent / "agent_eval_results.json").write_text(
-        json.dumps({"version": version, "elapsed_s": round(elapsed, 1), "results": results},
-                   ensure_ascii=False, indent=2),
+        json.dumps({**meta, "results": results}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
     print(f"\nreport -> {out}")

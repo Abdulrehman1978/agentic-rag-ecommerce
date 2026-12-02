@@ -40,6 +40,18 @@ jobs:
       - name: Lite demo smoke test
         run: python backend/scripts/demo.py
 
+      - name: Agent eval (Lite, deterministic smoke)
+        run: python backend/scripts/eval_agent.py --limit 6 --out artifacts/agent_eval_lite.md
+
+      - name: Upload eval smoke artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-eval-lite-smoke
+          path: |
+            artifacts/agent_eval_lite.md
+            artifacts/agent_eval_results.json
+          if-no-files-found: error
+
   frontend:
     name: Frontend (build)
     runs-on: ubuntu-latest
