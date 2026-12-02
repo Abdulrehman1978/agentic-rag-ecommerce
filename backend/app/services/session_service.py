@@ -63,16 +63,19 @@ async def touch_session(db: AsyncSession, session_id: str) -> None:
 async def list_messages(db: AsyncSession, session_id: str, limit: int = 200) -> list[dict]:
     """
     历史消息（含引用，按时间升序）。
+    先按 created_at 倒序取最近 limit 条再反转，长会话不会只拿到最早的消息。
     引用读 messages.citations JSON 冗余快照（文档删除后仍可回放）。
     """
     result = await db.execute(
         select(Message)
         .where(Message.session_id == session_id)
-        .order_by(Message.created_at)
+        .order_by(Message.created_at.desc(), Message.id.desc())
         .limit(limit)
     )
+    rows = list(result.scalars().all())
+    rows.reverse()
     out = []
-    for m in result.scalars().all():
+    for m in rows:
         out.append(
             {
                 "id": m.id,

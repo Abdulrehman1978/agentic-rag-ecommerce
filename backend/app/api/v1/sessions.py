@@ -1,5 +1,5 @@
 """会话接口：多用户多会话管理"""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user
@@ -58,9 +58,10 @@ async def delete_session(
 @router.get("/{session_id}/messages", summary="历史消息（含引用）")
 async def session_messages(
     session_id: str,
+    limit: int = Query(200, ge=1, le=500, description="返回最近 N 条消息"),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """历史消息列表：重新登录可找回完整对话与引用"""
+    """历史消息列表：默认返回最近 200 条（按时间升序），长会话可调大 limit"""
     await session_service.get_user_session(db, user.id, session_id)
-    return await session_service.list_messages(db, session_id)
+    return await session_service.list_messages(db, session_id, limit=limit)
