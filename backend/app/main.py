@@ -15,6 +15,7 @@ from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.exceptions import BizError, biz_error_handler, generic_error_handler
 from app.core.logging import get_logger, setup_logging
+from app.core.security import ensure_secret_key
 from app.db.base import AsyncSessionLocal, Base, engine
 from app.db.models import Chunk, Document
 from app.db.seed import seed_admin
@@ -31,6 +32,7 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期：启动建表 + 种子数据；退出释放连接池"""
+    ensure_secret_key()  # 配置错误在启动时暴露，而不是第一次登录 500
     # 建表（幂等，已存在跳过）+ 枚举迁移 + 管理员种子
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

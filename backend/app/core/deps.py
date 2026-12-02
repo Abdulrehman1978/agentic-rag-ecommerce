@@ -18,7 +18,11 @@ async def get_current_user(request: Request, db: AsyncSession = Depends(get_db))
     if not auth_header.startswith("Bearer "):
         raise AuthError()
     payload = decode_token(auth_header.removeprefix("Bearer ").strip())
-    user = await db.get(User, int(payload["sub"]))
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise AuthError("无效的登录凭证") from exc
+    user = await db.get(User, user_id)
     if user is None:
         raise AuthError("用户不存在或已注销")
     return user

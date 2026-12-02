@@ -14,7 +14,7 @@ jobs:
       MOCK_LLM: "true"
       RETRIEVAL_MODE: "bm25"
       EMBEDDING_PROVIDER: "none"
-      SECRET_KEY: "ci-only-secret"
+      SECRET_KEY: "ci-only-secret-key-0123456789abcdef0123456789"
       DATABASE_URL: "sqlite+aiosqlite:///./ci_test.db"
     steps:
       - uses: actions/checkout@v4

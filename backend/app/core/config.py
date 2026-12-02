@@ -100,6 +100,15 @@ class Settings(BaseSettings):
         return self.retrieval_mode != "bm25" and self.embedding_provider != "none"
 
     @property
+    def is_lite_mode(self) -> bool:
+        """Lite/演示/CI 环境：无向依赖、Mock LLM 或 SQLite 单机库"""
+        return (
+            not self.vector_enabled
+            or self.mock_llm
+            or self.db_url.startswith("sqlite")
+        )
+
+    @property
     def database_url(self) -> str:
         """SQLAlchemy 异步连接串：DATABASE_URL 优先，否则 MySQL（aiomysql）"""
         if self.db_url:
