@@ -9,17 +9,21 @@ from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.deps import require_admin
 from app.core.exceptions import BizError
+from app.core.logging import get_logger
 from app.db.base import get_db
 from app.db.models import Chunk, Document, User, gen_uuid
 from app.schemas.document import ChunkPageOut, DocumentOut
-from app.services import tasks, vector_store
+from app.services import bm25_index, tasks, vector_store
+from app.services.agent.catalog import refresh_catalog
 from app.services.cache import bump_index_version
-from app.services.rag.ingest import UPLOAD_DIR
+from app.services.rag.ingest import UPLOAD_DIR, rebuild_bm25_index
 from app.utils.file_utils import stored_name, validate_upload
 
 router = APIRouter(prefix="/documents", tags=["知识库管理"])
+log = get_logger(__name__)
 
 
 @router.post(
@@ -160,12 +164,23 @@ async def delete_document(
     _: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    """删除文档：向量 + 分块记录 + 存储文件 + 文档行"""
+    """删除文档：向量 + 分块记录 + 存储文件 + 文档行 + 进程内索引"""
     doc = await db.get(Document, doc_id)
     if doc is None:
         raise BizError("文档不存在", code="DOC_NOT_FOUND", status_code=404)
+
+    chunk_ids = [
+        row[0] for row in (await db.execute(select(Chunk.id).where(Chunk.doc_id == doc_id))).all()
+    ]
+
+    # 向量库是衍生索引：Lite 模式未启用，或清理失败时都不应阻塞 DB 删除
+    if get_settings().vector_enabled:
+        try:
+            await asyncio.to_thread(vector_store.delete_by_doc, doc_id)
+        except Exception as exc:  # noqa: BLE001 —— 向量清理失败只记日志
+            log.warning("documents.vector_delete_failed", doc_id=doc_id, error=str(exc))
+
     # 固定删除顺序：向量 → MySQL 行 → 文件
-    await asyncio.to_thread(vector_store.delete_by_doc, doc_id)
     await db.execute(delete(Chunk).where(Chunk.doc_id == doc_id))
     file_path = UPLOAD_DIR / doc.filename
     if file_path.exists():
@@ -173,4 +188,18 @@ async def delete_document(
     await db.delete(doc)
     await db.commit()
     bump_index_version()  # 索引变化 → 问答缓存失效
+
+    # 进程内衍生索引必须同步失效：先定向移除保证即时生效，再从 DB 全量重建对齐
+    try:
+        bm25_index.bm25_index.remove(chunk_ids)
+        await rebuild_bm25_index()
+    except Exception as exc:  # noqa: BLE001 —— 定向移除已生效，重建失败只告警
+        log.error("documents.bm25_rebuild_failed", doc_id=doc_id, error=str(exc))
+
+    # 参数块被删后，Agent 商品目录不能继续返回已删商品
+    try:
+        await refresh_catalog()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("documents.catalog_refresh_failed", doc_id=doc_id, error=str(exc))
+
     return {"message": "删除成功"}

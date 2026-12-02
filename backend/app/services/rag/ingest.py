@@ -105,6 +105,12 @@ async def _set_stage(session, doc: Document, status: str, progress: int) -> None
     await session.commit()
 
 
+async def rebuild_bm25_index() -> None:
+    """从 DB 全量重建 BM25（删除文档等场景复用入库链路的重建逻辑）"""
+    async with AsyncSessionLocal() as session:
+        await _rebuild_bm25(session)
+
+
 async def _rebuild_bm25(session) -> None:
     """从 chunks 表全量重建 BM25（带 meta，Lite 模式单路检索可直接出引用）"""
     rows = (await session.execute(

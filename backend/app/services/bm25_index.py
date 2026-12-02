@@ -10,7 +10,7 @@ Lite 模式（RETRIEVAL_MODE=bm25）下 BM25 是唯一检索路，
 import re
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 import jieba
 from rank_bm25 import BM25Okapi
@@ -66,6 +66,26 @@ class Bm25Index:
             self._docs = docs
             self._bm25 = BM25Okapi(corpus) if corpus else None
         log.info("bm25.rebuilt", size=len(ids))
+
+    def remove(self, chunk_ids: Iterable[str]) -> int:
+        """从索引中移除指定 chunk，返回移除数量。
+
+        删除文档后即使全量重建失败，也必须保证被删内容立即不可检索，
+        因此先做一次开销极低的定向移除；重建成功后再由 rebuild() 覆盖。
+        """
+        remove = {cid for cid in chunk_ids}
+        if not remove:
+            return 0
+        with self._lock:
+            kept = [
+                (cid, *self._docs[cid])
+                for cid in self._ids
+                if cid not in remove and cid in self._docs
+            ]
+            self._ids = [cid for cid, _, _ in kept]
+            self._docs = {cid: (text, meta) for cid, text, meta in kept}
+            self._bm25 = BM25Okapi([self.tokenize(text) for _, text, _ in kept]) if kept else None
+            return len(remove)
 
     def search(self, query: str, k: int = 20) -> list[tuple[str, float]]:
         """返回 [(chunk_id, score)]，过滤 0 分项"""
