@@ -50,8 +50,17 @@ def hybrid_search(query: str) -> list[dict]:
         entry["meta"] = meta
         entry["vec_score"] = score
 
-    # 只命中 BM25 的候选补全文本（从 meta 不足以还原 → 从 chunks 表取？为简化：
-    # 向量路几乎必然覆盖同批块，text 为空的候选丢弃）
+    # 只命中 BM25 的候选：从进程内索引补全原文与元数据（索引同时保留 text/meta）。
+    # 不能因为向量路没召回就丢弃——SKU/型号/错误码等精确词往往只有 BM25 命中。
+    for entry in fused.values():
+        if entry["text"]:
+            continue
+        doc = bm25_index.get_doc(entry["chunk_id"])
+        if doc:
+            text, meta = doc
+            entry["text"] = text
+            entry["meta"] = {**meta, **entry["meta"]}
+
     candidates = [c for c in fused.values() if c["text"]]
     candidates.sort(key=lambda c: c["rrf_score"], reverse=True)
     log.info("retrieval.hybrid", bm25=len(bm25_hits), vector=len(vec_hits), fused=len(candidates))

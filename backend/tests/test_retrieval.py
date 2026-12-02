@@ -50,3 +50,30 @@ def test_rrf_fusion_ranking():
         fused[cid] = fused.get(cid, 0.0) + 1.0 / (60 + rank + 1)
     ranked = sorted(fused, key=fused.get, reverse=True)
     assert ranked[0] == "c2"  # 双路命中 → 融合分最高
+
+
+def test_hybrid_keeps_bm25_only_candidate(monkeypatch):
+    """只在 BM25 命中的候选不能被向量路丢弃（Issue #3）"""
+    from types import SimpleNamespace
+
+    from app.services.rag import retrieval as retrieval_mod
+
+    idx = _make_index()
+    monkeypatch.setattr(retrieval_mod, "bm25_index", idx)
+    monkeypatch.setattr(
+        retrieval_mod.vector_store,
+        "search",
+        lambda query, k=5: [("只被向量命中的块", 0.9, {"chunk_id": "c2", "doc_name": "向量来源"})],
+    )
+    monkeypatch.setattr(
+        retrieval_mod,
+        "get_settings",
+        lambda: SimpleNamespace(retrieval_mode="hybrid", retrieval_k=15),
+    )
+
+    results = retrieval_mod.hybrid_search("电池容量")
+    by_id = {c["chunk_id"]: c for c in results}
+
+    assert "c1" in by_id, "BM25-only 候选被丢弃"
+    assert "c2" in by_id
+    assert by_id["c1"]["text"].startswith("星河 X5")
