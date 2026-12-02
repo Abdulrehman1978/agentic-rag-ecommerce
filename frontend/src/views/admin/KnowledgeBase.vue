@@ -222,6 +222,7 @@ function formatTime(t) {
 .page { padding: 24px; }
 .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .progress { width: 120px; margin-top: 4px; }
-.err { color: #f56c6c; font-size: 12px; display: block; }
+.err { color: var(--el-color-danger); font-size: 12px; display: block; }
 .type-select { margin-top: 16px; }
 </style>
+

@@ -34,6 +34,8 @@ An Agentic RAG customer-service prototype for e-commerce. A LangGraph state mach
 - **三层模型可插拔**：LLM / Embedding / Rerank 各自独立选 provider——LLM 支持任意 OpenAI 兼容接口（DeepSeek / OpenAI / Kimi / 智谱 / Ollama），Embedding 支持本地 BGE-M3 或 API，Rerank 支持本地模型 / 通用 `/rerank` 接口 / 关闭精排；换模型只改 `.env`，无需动代码。
 - **换模型不留坑**：向量库记录建库时的 Embedding 标识，换模型启动即告警并提示重建；跳过精排时改用 RRF 融合分阈值，而不是套用精排的分数尺度。
 
+- **深浅色主题**：导航栏一键切换浅色/深色，默认跟随系统并记住用户选择；Element Plus 组件、聊天与引用面板、Markdown 代码高亮和 ECharts 图表同步换肤。
+
 ## 2. 界面演示
 
 <p align="center">
@@ -201,7 +203,7 @@ CI（GitHub Actions）在 Lite 模式下执行 ruff + pytest + demo 冒烟，并
 ## 8. 目录结构
 
 ```
-LangchainRAG项目/
+agentic-rag-ecommerce/
 ├── backend/
 │   ├── app/
 │   │   ├── api/v1/           # auth / sessions / chat / documents / admin
@@ -242,3 +244,5 @@ LangchainRAG项目/
 ## 11. License
 
 MIT，见 [`LICENSE`](LICENSE)。
+
+

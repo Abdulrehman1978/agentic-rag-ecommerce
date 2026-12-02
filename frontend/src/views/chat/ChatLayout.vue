@@ -54,10 +54,10 @@
             <!-- 助手消息操作条 -->
             <div v-if="m.role === 'assistant' && !m.streaming" class="actions">
               <el-button link size="small" @click="onFeedback(m, 1)">
-                <el-icon :color="m.rating === 1 ? '#67c23a' : ''"><CircleCheck /></el-icon>赞
+                <el-icon :color="m.rating === 1 ? 'var(--el-color-success)' : ''"><CircleCheck /></el-icon>赞
               </el-button>
               <el-button link size="small" @click="onFeedback(m, -1)">
-                <el-icon :color="m.rating === -1 ? '#f56c6c' : ''"><CircleClose /></el-icon>踩
+                <el-icon :color="m.rating === -1 ? 'var(--el-color-danger)' : ''"><CircleClose /></el-icon>踩
               </el-button>
               <el-button v-if="m.citations?.length" link size="small" @click="onCiteClick(m, 1)">
                 引用 {{ m.citations.length }}
@@ -347,38 +347,39 @@ async function scrollToBottom() {
 .chat-layout { display: flex; height: calc(100vh - 56px); position: relative; }
 
 /* 左侧会话列表 */
-.sessions { width: 240px; background: #fff; border-right: 1px solid #e4e7ed; display: flex; flex-direction: column; }
+.sessions { width: 240px; background: var(--el-bg-color); border-right: 1px solid var(--el-border-color-light); display: flex; flex-direction: column; }
 .new-btn { margin: 12px; }
 .session-list { flex: 1; overflow-y: auto; padding: 0 8px; }
 .session-item {
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 12px; border-radius: 6px; cursor: pointer; margin-bottom: 4px;
 }
-.session-item:hover { background: #f5f7fa; }
-.session-item.active { background: #ecf5ff; color: #409eff; }
+.session-item:hover { background: var(--el-fill-color-light); }
+.session-item.active { background: var(--el-color-primary-light-9); color: var(--el-color-primary); }
 .session-item .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-.session-item .more { color: #909399; }
+.session-item .more { color: var(--el-text-color-secondary); }
 
 /* 中间对话区 */
-.chat-main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #f5f7fa; }
+.chat-main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--el-bg-color-page); }
 .messages { flex: 1; overflow-y: auto; padding: 20px; }
 .msg-row { display: flex; margin-bottom: 16px; }
 .msg-row.user { justify-content: flex-end; }
 .msg-row .bubble {
-  max-width: 72%; padding: 10px 14px; border-radius: 10px; background: #fff;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  max-width: 72%; padding: 10px 14px; border-radius: 10px; background: var(--el-bg-color);
+  box-shadow: var(--el-box-shadow-lighter);
 }
-.msg-row.user .bubble { background: #409eff; color: #fff; }
+.msg-row.user .bubble { background: var(--el-color-primary); color: #fff; }
 .user-text { white-space: pre-wrap; line-height: 1.6; }
 .src-tag { display: flex; width: fit-content; margin-bottom: 6px; }
 .actions { margin-top: 6px; display: flex; gap: 2px; }
-.streaming-tip { color: #909399; font-size: 12px; margin-top: 4px; }
+.streaming-tip { color: var(--el-text-color-secondary); font-size: 12px; margin-top: 4px; }
 
 /* 输入区 */
-.input-bar { background: #fff; border-top: 1px solid #e4e7ed; padding: 12px 20px; }
+.input-bar { background: var(--el-bg-color); border-top: 1px solid var(--el-border-color-light); padding: 12px 20px; }
 .send-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 
 /* 右侧引用面板 */
-.citations { width: 320px; background: #fff; border-left: 1px solid #e4e7ed; }
+.citations { width: 320px; background: var(--el-bg-color); border-left: 1px solid var(--el-border-color-light); }
 .panel-toggle { position: absolute; right: 12px; top: 12px; z-index: 10; }
 </style>
+

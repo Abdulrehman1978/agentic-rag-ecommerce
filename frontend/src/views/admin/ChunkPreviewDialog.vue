@@ -91,11 +91,12 @@ function formatMeta(meta) {
 </script>
 
 <style scoped>
-.loading { text-align: center; padding: 32px; color: #909399; }
-.chunk-card { border: 1px solid #e4e7ed; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+.loading { text-align: center; padding: 32px; color: var(--el-text-color-secondary); }
+.chunk-card { border: 1px solid var(--el-border-color-light); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
 .chunk-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-.meta { color: #909399; font-size: 12px; flex: 1; }
-.len { color: #c0c4cc; font-size: 12px; }
-.chunk-text { white-space: pre-wrap; word-break: break-all; font-size: 13px; line-height: 1.6; color: #303133; margin: 0; max-height: 160px; overflow-y: auto; font-family: inherit; }
+.meta { color: var(--el-text-color-secondary); font-size: 12px; flex: 1; }
+.len { color: var(--el-text-color-placeholder); font-size: 12px; }
+.chunk-text { white-space: pre-wrap; word-break: break-all; font-size: 13px; line-height: 1.6; color: var(--el-text-color-primary); margin: 0; max-height: 160px; overflow-y: auto; font-family: inherit; }
 .pager { margin-top: 12px; justify-content: flex-end; display: flex; }
 </style>
+

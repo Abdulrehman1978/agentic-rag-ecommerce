@@ -60,26 +60,27 @@ watch(
 .panel { padding: 12px; overflow-y: auto; height: 100%; }
 .panel-head { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 12px; }
 .cite-card {
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--el-border-color-light);
   border-radius: 6px;
   padding: 8px 10px;
   margin-bottom: 8px;
   transition: border-color 0.2s;
 }
-.cite-card.active { border-color: #409eff; background: #ecf5ff; }
+.cite-card.active { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
 .cite-card.uncited { opacity: 0.75; }
 .cite-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-.doc-name { font-size: 12px; color: #606266; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.score { font-size: 12px; color: #909399; }
+.doc-name { font-size: 12px; color: var(--el-text-color-regular); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score { font-size: 12px; color: var(--el-text-color-secondary); }
 .snippet {
   white-space: pre-wrap;
   word-break: break-all;
   font-size: 12px;
   line-height: 1.6;
-  color: #606266;
+  color: var(--el-text-color-regular);
   margin: 0;
   max-height: 200px;
   overflow-y: auto;
   font-family: inherit;
 }
 </style>
+

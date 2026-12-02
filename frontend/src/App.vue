@@ -10,12 +10,15 @@
         <el-menu-item index="/profile">个人中心</el-menu-item>
       </el-menu>
       <div class="user">
+        <ThemeToggle />
         <el-tag size="small" :type="auth.isAdmin ? 'warning' : 'info'">
           {{ auth.user?.username }}{{ auth.isAdmin ? '（管理员）' : '' }}
         </el-tag>
         <el-button link type="primary" @click="onLogout">退出</el-button>
       </div>
     </header>
+    <!-- 未登录时没有导航栏，主题按钮悬浮在右上角 -->
+    <ThemeToggle v-if="!auth.isLoggedIn" floating />
     <router-view />
   </div>
 </template>
@@ -25,6 +28,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
+import ThemeToggle from './components/ThemeToggle.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -44,8 +48,12 @@ function onLogout() {
 /* 全局基础样式 */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body, #app { height: 100%; font-family: 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
-.app { height: 100%; display: flex; flex-direction: column; }
-.nav { display: flex; align-items: center; gap: 24px; background: #fff; border-bottom: 1px solid #e4e7ed; padding: 0 24px; height: 56px; }
+.app { height: 100%; display: flex; flex-direction: column; background: var(--el-bg-color-page); color: var(--el-text-color-primary); }
+.nav {
+  display: flex; align-items: center; gap: 24px; padding: 0 24px; height: 56px;
+  background: var(--el-bg-color);
+  border-bottom: 1px solid var(--el-border-color-light);
+}
 .brand { font-weight: 600; white-space: nowrap; }
 .menu { flex: 1; border-bottom: none !important; }
 .user { display: flex; align-items: center; gap: 12px; white-space: nowrap; }

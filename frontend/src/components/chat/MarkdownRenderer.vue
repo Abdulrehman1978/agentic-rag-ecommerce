@@ -43,7 +43,7 @@ function onClick(e) {
 
 <style scoped>
 .md-body :deep(pre) {
-  background: #f6f8fa;
+  background: var(--el-fill-color-light);
   border-radius: 6px;
   padding: 12px;
   overflow-x: auto;
@@ -52,12 +52,13 @@ function onClick(e) {
 .md-body :deep(p) { line-height: 1.7; margin: 6px 0; }
 .md-body :deep(ul), .md-body :deep(ol) { padding-left: 20px; }
 .md-body :deep(table) { border-collapse: collapse; margin: 8px 0; }
-.md-body :deep(th), .md-body :deep(td) { border: 1px solid #e4e7ed; padding: 6px 10px; }
+.md-body :deep(th), .md-body :deep(td) { border: 1px solid var(--el-border-color-light); padding: 6px 10px; }
 .md-body :deep(.cite-tag) {
-  color: #409eff;
+  color: var(--el-color-primary);
   cursor: pointer;
   font-size: 11px;
   padding: 0 2px;
 }
 .md-body :deep(.cite-tag:hover) { text-decoration: underline; }
 </style>
+

@@ -84,9 +84,10 @@ async function onSubmit() {
 </script>
 
 <style scoped>
-.page-center { height: 100%; display: flex; align-items: center; justify-content: center; background: #f5f7fa; }
+.page-center { height: 100%; display: flex; align-items: center; justify-content: center; background: var(--el-bg-color-page); }
 .box { width: 380px; padding: 8px 12px; }
 .title { text-align: center; margin-bottom: 20px; }
 .btn { width: 100%; }
-.links { text-align: center; margin-top: 14px; color: #909399; font-size: 14px; }
+.links { text-align: center; margin-top: 14px; color: var(--el-text-color-secondary); font-size: 14px; }
 </style>
+

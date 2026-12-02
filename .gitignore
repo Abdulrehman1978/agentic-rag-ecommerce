@@ -1,6 +1,6 @@
 # 密钥与本地配置（严禁提交）
-.env
-.env.local
+.env*
+!.env.example
 
 plan.md
 docs/*.md
@@ -36,3 +36,4 @@ backend/data/
 .ruff_cache/
 *.log
 pytest-cache-files-*/
+
