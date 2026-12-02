@@ -42,9 +42,19 @@ def is_valid_order_id(order_id: str) -> bool:
     return bool(ORDER_ID_PATTERN.match((order_id or "").strip()))
 
 
-def find_order(order_id: str) -> dict[str, Any] | None:
-    """按订单号查询（大小写不敏感）"""
-    return _load_orders().get((order_id or "").strip().upper())
+def find_order(order_id: str, user_id: int | None = None) -> dict[str, Any] | None:
+    """按订单号查询，并校验归属（大小写不敏感）。
+
+    无法确认调用者身份、或订单不属于该用户时统一返回 None，
+    由工具层提示「订单不存在」，避免泄露订单是否存在。
+    """
+    order = _load_orders().get((order_id or "").strip().upper())
+    if order is None or user_id is None:
+        return None
+    try:
+        return order if int(order.get("user_id")) == int(user_id) else None
+    except (TypeError, ValueError):
+        return None
 
 
 def format_order(order: dict[str, Any]) -> str:

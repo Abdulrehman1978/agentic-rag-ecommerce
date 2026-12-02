@@ -109,7 +109,7 @@ async def chat_stream(
         try:
             # ⓪ 精确问答缓存：命中直接回放（重复问题零检索零 LLM）
             cache = get_cache()
-            cache_key = qa_cache_key(body.query, history)
+            cache_key = qa_cache_key(body.query, history, user_id=user.id)
             cached = cache.get(cache_key)
             if cached:
                 cached_msg_id = _uuid()
@@ -279,7 +279,8 @@ async def chat_stream(
                         error=agent_error,
                         trace=agent_trace,
                     )
-                    if msg_status == "complete":
+                    # 业务办理（订单/物流/转人工等）是易变且含个人数据的回答，不进全局缓存
+                    if msg_status == "complete" and agent_route != "business":
                         cache.set(cache_key, {
                             "content": agent_content,
                             "citations": citations_meta,

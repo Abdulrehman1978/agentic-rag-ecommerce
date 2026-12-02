@@ -111,20 +111,22 @@ def get_cache():
     return _cache
 
 
-def qa_cache_key(query: str, history: list[dict] | None = None) -> str:
-    """问答缓存 key：归一化问题 + 最近历史指纹 + 索引版本 + 进程种子
+def qa_cache_key(
+    query: str, history: list[dict] | None = None, user_id: int | None = None
+) -> str:
+    """问答缓存 key：用户 + 归一化问题 + 最近历史指纹 + 索引版本 + 进程种子
 
-    历史指纹解决多轮指代问题：同一句「它多少钱」在不同上文下答案不同，
-    不能命中同一个缓存条目。
+    用户维度避免 A 的订单/个性化回答被 B 命中；历史指纹解决多轮指代问题：
+    同一句「它多少钱」在不同上文下答案不同。历史窗口与 Agent 保持一致（6 条）。
     """
     normalized = re.sub(r"\s+", "", query).lower()
     hist_raw = ""
-    for item in (history or [])[-4:]:
+    for item in (history or [])[-6:]:
         role = item.get("role") or ""
         content = re.sub(r"\s+", "", item.get("content") or "")[:200]
         hist_raw += f"|{role}:{content}"
     hist_fp = (
         hashlib.sha256(hist_raw.encode("utf-8")).hexdigest()[:12] if hist_raw else "none"
     )
-    raw = f"{normalized}|h{hist_fp}|v{_index_version}|{_PROCESS_SEED}"
+    raw = f"u{user_id if user_id is not None else '-'}|{normalized}|h{hist_fp}|v{_index_version}|{_PROCESS_SEED}"
     return "qa:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()

@@ -212,7 +212,7 @@ async def main() -> None:
     results: list[dict] = []
     started = time.perf_counter()
     for case in cases:
-        events = [ev async for ev in run_agent_stream(case["query"], case.get("history"))]
+        events = [ev async for ev in run_agent_stream(case["query"], case.get("history"), user_id=1)]
         result = evaluate_case(case, events)
         results.append(result)
         mark = "OK " if result["completion"] else "FAIL"

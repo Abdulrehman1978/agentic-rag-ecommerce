@@ -91,7 +91,7 @@ async def test_compare_products_requires_two():
 
 @pytest.mark.asyncio
 async def test_order_status_masks_phone():
-    content, artifact = await _check_order_status_impl("ORD-20260905-0001")
+    content, artifact = await _check_order_status_impl("ORD-20260905-0001", user_id=1)
     assert "已签收" in content
     assert "138****5678" in content
     assert "13812345678" not in content
@@ -100,13 +100,13 @@ async def test_order_status_masks_phone():
 
 @pytest.mark.asyncio
 async def test_order_status_rejects_invalid_id():
-    _, artifact = await _check_order_status_impl("'; DROP TABLE orders--")
+    _, artifact = await _check_order_status_impl("'; DROP TABLE orders--", user_id=1)
     assert artifact["error"] == "invalid_order_id"
 
 
 @pytest.mark.asyncio
 async def test_order_status_not_found():
-    _, artifact = await _check_order_status_impl("ORD-20990101-9999")
+    _, artifact = await _check_order_status_impl("ORD-20990101-9999", user_id=1)
     assert artifact["error"] == "order_not_found"
 
 
@@ -146,3 +146,18 @@ def test_all_tools_have_descriptions():
     assert len(agent_tools.ALL_TOOLS) == 6
     for item in agent_tools.ALL_TOOLS:
         assert item.description and len(item.description) > 10
+
+@pytest.mark.asyncio
+async def test_order_status_rejects_other_users_order():
+    """A 的订单对 B 统一提示不存在，不泄露订单存在性"""
+    content, artifact = await _check_order_status_impl("ORD-20260905-0001", user_id=2)
+    assert artifact["error"] == "order_not_found"
+    assert "未找到订单" in content
+    assert "138****5678" not in content
+
+
+@pytest.mark.asyncio
+async def test_order_status_denies_without_user():
+    """拿不到 user_id 时 fail-closed（脚本/内部调用必须显式传 demo 用户）"""
+    _, artifact = await _check_order_status_impl("ORD-20260905-0001")
+    assert artifact["error"] == "order_not_found"

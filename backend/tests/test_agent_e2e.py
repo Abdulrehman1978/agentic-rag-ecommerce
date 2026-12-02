@@ -6,6 +6,7 @@ from app.core.config import get_settings
 from app.services.agent import graph as graph_mod
 from app.services.agent import runner as runner_mod
 from app.services.agent.runner import run_agent_stream
+from app.services.llm import MockChatModel
 from app.services.rag.generation import FALLBACK_TEXT
 from langchain_core.messages import AIMessageChunk
 
@@ -118,3 +119,29 @@ async def test_agent_timeout_emits_error_and_timeout_status(monkeypatch):
     assert error["data"]["code"] == "AGENT_TIMEOUT"
     assert done["status"] == "timeout"
     assert done["answer"] == ""
+
+
+@pytest.mark.asyncio
+async def test_order_tool_is_scoped_to_user(monkeypatch):
+    """订单工具通过 RunnableConfig 拿到 user_id：A 可见，B 统一提示不存在"""
+    monkeypatch.setattr(
+        graph_mod, "get_llm",
+        lambda *a, **k: MockChatModel(streaming=k.get("streaming", True)),
+    )
+
+    async def run(user_id):
+        events = [
+            ev async for ev in run_agent_stream(
+                "ORD-20260905-0001 的物流到哪了？", user_id=user_id
+            )
+        ]
+        return events[-1]["data"]
+
+    owner = await run(1)
+    other = await run(2)
+
+    assert owner["route"] == "business"
+    assert owner["tool_events"][0]["tool"] == "check_order_status"
+    assert owner["tool_events"][0]["ok"] is True
+    assert other["tool_events"][0]["ok"] is False
+    assert "未找到订单" in other["answer"]

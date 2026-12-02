@@ -96,7 +96,7 @@ async def load_documents() -> int:
 async def ask(label: str, question: str) -> None:
     """跑一条问答并打印路由 / 工具轨迹 / 引用 / 答案"""
     done: dict = {}
-    async for event in run_agent_stream(question):
+    async for event in run_agent_stream(question, user_id=1):
         if event.get("event") == "done":
             done = event["data"]
     tools = ", ".join(e.get("tool", "?") for e in done.get("tool_events") or []) or "-"

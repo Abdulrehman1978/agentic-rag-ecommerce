@@ -53,6 +53,7 @@ def harness(monkeypatch):
     """装配 chat_stream 所需的全部外部依赖，返回事件收集器"""
     state = {"agent_enabled": False, "qa_logs": [], "messages": [], "agent_runs": [], "cache_sets": []}
     cache = FakeCache()
+    state["cache"] = cache
 
     async def fake_session(*args, **kwargs):
         return SimpleNamespace(id="s1", title="新会话")
@@ -111,9 +112,9 @@ def harness(monkeypatch):
 
     cache.set = recording_set
 
-    async def run(query="星河 X5 多少钱"):
+    async def run(query="星河 X5 多少钱", user_id=1):
         body = ChatStreamRequest(query=query)
-        user = SimpleNamespace(id=1)
+        user = SimpleNamespace(id=user_id)
         resp = await chat_mod.chat_stream(body, user=user, db=FakeDB())
         events = []
         async for raw in resp.body_iterator:
@@ -216,3 +217,33 @@ async def test_agent_success_persists_run_and_route(harness, monkeypatch):
     assert run["token_usage"] == 321
     assert [t["node"] for t in run["trace"]] == ["route", "tool_call", "tool_result"]
     assert harness["cache_sets"][-1]["route"] == "multi_hop"
+
+
+@pytest.mark.asyncio
+async def test_cache_isolated_between_users(harness):
+    """A/B 同问题：B 不命中 A 的缓存（Issue #2）"""
+    await harness["run"]("星河 X5 多少钱", user_id=1)
+    await harness["run"]("星河 X5 多少钱", user_id=2)
+    # 两次都应真实执行并按用户分别写入缓存
+    assert len(harness["cache"].data) == 2
+    assert len(harness["cache_sets"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_business_route_not_cached(harness, monkeypatch):
+    """订单/业务办理结果不进问答缓存（易变且含个人数据）"""
+    harness["agent_enabled"] = True
+
+    async def business_agent(*args, **kwargs):
+        yield {"event": "token", "data": {"delta": "订单已签收 [1]。"}}
+        yield {"event": "done", "data": {
+            "route": "business", "status": "ok", "steps": 1,
+            "contexts": [{"chunk_id": "order:1", "doc_name": "订单系统", "text": "订单已签收", "score": 1.0, "meta": {}}],
+            "answer": "订单已签收 [1]。", "usage": {}, "rewritten_query": "查订单", "error": None,
+        }}
+
+    monkeypatch.setattr(chat_mod, "run_agent_stream", business_agent)
+
+    events = await harness["run"]("查询订单 ORD-20260905-0001")
+    assert _done(events)["route"] == "business"
+    assert harness["cache_sets"] == []

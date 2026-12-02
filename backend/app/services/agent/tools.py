@@ -294,15 +294,15 @@ async def _compare_products_impl(
     }
 
 
-async def _check_order_status_impl(order_id: str) -> ToolResult:
-    """check_order_status 的实际实现"""
+async def _check_order_status_impl(order_id: str, user_id: int | None = None) -> ToolResult:
+    """check_order_status 的实际实现（订单归属校验，非本人视为不存在）"""
     oid = (order_id or "").strip()
     if not is_valid_order_id(oid):
         return "订单号格式不正确，请提供形如 ORD-20260905-0001 的订单号。", {
             "contexts": [],
             "error": "invalid_order_id",
         }
-    order = find_order(oid)
+    order = find_order(oid, user_id)
     if order is None:
         return f"未找到订单 {oid}，请确认订单号是否正确。", {
             "contexts": [],
@@ -412,7 +412,7 @@ async def compare_products(
 
 
 @tool("check_order_status", response_format="content_and_artifact")
-async def check_order_status(order_id: str) -> ToolResult:
+async def check_order_status(order_id: str, config: RunnableConfig) -> ToolResult:
     """查询订单状态与物流信息（演示数据，只读）。
 
     仅当用户提供了订单号（形如 ORD-20260905-0001）时使用。
@@ -420,7 +420,8 @@ async def check_order_status(order_id: str) -> ToolResult:
 
     Check order status and logistics by order ID (demo data, read-only).
     """
-    return await _check_order_status_impl(order_id)
+    configurable = (config or {}).get("configurable", {}) if isinstance(config, dict) else {}
+    return await _check_order_status_impl(order_id, configurable.get("user_id"))
 
 
 @tool("get_after_sales_policy", response_format="content_and_artifact")

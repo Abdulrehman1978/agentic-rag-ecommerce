@@ -21,7 +21,7 @@ async def main(query: str) -> None:
         from app.services.agent.runner import run_agent_stream
 
         events = []
-        async for event in run_agent_stream(query):
+        async for event in run_agent_stream(query, user_id=1):
             events.append(event)
         done = events[-1]["data"]
         print("ROUTE  :", done.get("route"))

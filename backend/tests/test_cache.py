@@ -23,3 +23,16 @@ def test_index_version_invalidates_key():
     bump_index_version()
     after = qa_cache_key("星河 X5 多少钱")
     assert before != after
+
+
+def test_cache_key_scoped_by_user():
+    """不同用户的同一问题不能共用缓存（Issue #2 跨用户泄露）"""
+    q = "查询订单 ORD-20260905-0001"
+    assert qa_cache_key(q, user_id=1) != qa_cache_key(q, user_id=2)
+    assert qa_cache_key(q, user_id=1) == qa_cache_key(q, user_id=1)
+
+
+def test_cache_history_window_matches_agent_six():
+    """缓存 key 与 Agent 使用同样的最近 6 条历史窗口"""
+    hist = [{"role": "user", "content": f"m{i}"} for i in range(8)]
+    assert qa_cache_key("它多少钱", hist) == qa_cache_key("它多少钱", hist[-6:])
